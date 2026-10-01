@@ -12,5 +12,5 @@
     "rootDir": ".",
     "noEmitOnError": true
   },
-  "include": ["src/**/*.ts", "api/**/*.ts", "tests/**/*.ts"]
+  "include": ["src/**/*.ts", "tests/**/*.ts"]
 }
