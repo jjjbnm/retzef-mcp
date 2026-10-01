@@ -1,5 +1,4 @@
 {
-  "outputDirectory": null,
   "rewrites": [
     { "source": "/mcp", "destination": "/api/index?__route=/mcp" },
     { "source": "/.well-known/oauth-protected-resource", "destination": "/api/index?__route=/.well-known/oauth-protected-resource" }
