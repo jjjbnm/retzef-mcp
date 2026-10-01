@@ -17,6 +17,7 @@ declare module "node:crypto" {
   export const timingSafeEqual: any;
 }
 
+type Buffer = any;
 declare const Buffer: any;
 
 declare const process: {
