@@ -39,7 +39,7 @@ export function userClaimsFromRequest(req: IncomingMessage, secret: string, expe
   if (expected.issuer && claims.iss !== expected.issuer) return null;
   if (expected.audience && claims.aud !== expected.audience) return null;
   if (claims.sub && claims.sub !== claims.username) return null;
-  if (claims.scope && !claims.scope.split(/\s+/).includes('retzef:user:read')) return null;
+  if (typeof claims.scope !== 'string' || !claims.scope.split(/\s+/).includes('retzef:user:read')) return null;
   return claims;
 }
 

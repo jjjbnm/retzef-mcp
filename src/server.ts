@@ -18,7 +18,8 @@ export async function handleMcpWebRequest(request:Request,options:McpHandlerOpti
   const authSecret=options.authSecret??MCP_AUTH_SECRET; const userSecret=options.userSecret??process.env.RETZEF_USER_TOKEN_SECRET??''; const oauthIssuer=options.oauthIssuer??OAUTH_ISSUER; const mcpAudience=options.mcpAudience??MCP_AUDIENCE; const allowInsecureLocal=options.allowInsecureLocal===true;
   if(allowInsecureLocal&&process.env.NODE_ENV==='production')return json(500,{error:'insecure_local_forbidden_in_production'});
   const req=facade(request,options.platformProxyTrusted===true); const trustedIps=listEnv('RETZEF_TRUSTED_PROXY_IPS'); if(options.platformProxyTrusted)trustedIps.push('__vercel_platform__'); const expectedHost=(process.env.RETZEF_EXPECTED_HOST||(mcpAudience?new URL(mcpAudience).host:'')).toLowerCase();
-  if(!allowInsecureLocal&&(requestProto(req,trustedIps)!=='https'||!hostAllowed(req,expectedHost,trustedIps)))return json(426,{error:'https_required'},{Upgrade:'TLS'});
+  const requestIsHttps=options.platformProxyTrusted?new URL(request.url).protocol==='https:':requestProto(req,trustedIps)==='https';
+  if(!allowInsecureLocal&&(!requestIsHttps||!hostAllowed(req,expectedHost||new URL(request.url).host,trustedIps)))return json(426,{error:'https_required'},{Upgrade:'TLS'});
   const path=routePath(request.url);
   if(path==='/.well-known/oauth-protected-resource'&&request.method==='GET')return json(200,{resource:mcpAudience,authorization_servers:oauthIssuer?[oauthIssuer]:[],scopes_supported:['retzef:user:read']});
   if(path!=='/mcp')return json(404,{error:'not_found'});
@@ -26,7 +27,7 @@ export async function handleMcpWebRequest(request:Request,options:McpHandlerOpti
   if(!['POST','GET','DELETE'].includes(request.method))return json(405,{error:'method_not_allowed'});
   const limiter=new RateLimiter(); if(!limiter.allow(clientIp(req,trustedIps)))return json(429,{error:'rate_limited'});
   const internalAuth=Boolean(authSecret&&verifyMcpBearer(req,authSecret)); const oauthAuth=userClaimsFromRequest(req,userSecret,{issuer:oauthIssuer,audience:mcpAudience});
-  if(!internalAuth&&!oauthAuth)return json(401,{error:'mcp_auth_required'},{'WWW-Authenticate':`Bearer resource_metadata="${mcpAudience}/.well-known/oauth-protected-resource", scope="retzef:user:read"`});
+  if(!internalAuth&&!oauthAuth)return json(401,{error:'mcp_auth_required'},{'WWW-Authenticate':`Bearer resource_metadata="${new URL('/.well-known/oauth-protected-resource',request.url).toString()}", scope="retzef:user:read"`});
   try { const transport=new WebStandardStreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true}); const server=buildMcpServer(req,userSecret,{issuer:oauthIssuer,audience:mcpAudience}); await server.connect(transport); return await transport.handleRequest(request); }
   catch(error){console.error('MCP request failed:',safeErrorCode(error));return json(500,{error:'mcp_request_failed'});}
 }
