@@ -53,12 +53,16 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
       headers: { Authorization: `Bearer ${redisToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(['SET', 'retzef:live:latest', value, 'EX', TTL_SECONDS])
     });
-    if (!redisResponse.ok) throw new Error('redis_write_failed');
+    if (!redisResponse.ok) throw new Error('redis_http_' + redisResponse.status);
     const result = await redisResponse.json() as { result?: string };
     if (result.result !== 'OK') throw new Error('redis_write_failed');
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ ok: true, expiresIn: TTL_SECONDS }));
   } catch (error) {
-    const tooLarge = (error as Error).message === 'too_large';
-    res.writeHead(tooLarge ? 413 : 400, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ error: tooLarge ? 'image_too_large' : 'snapshot_rejected' }));
+    const code = (error as Error).message || 'unknown_error';
+    const tooLarge = code === 'too_large';
+    const invalidImage = code === 'invalid_image';
+    const status = tooLarge ? 413 : invalidImage ? 400 : 502;
+    const safeCode = tooLarge ? 'image_too_large' : invalidImage ? 'invalid_image' : code.startsWith('redis_http_') ? code : 'relay_write_failed';
+    res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ error: safeCode }));
   }
 }
