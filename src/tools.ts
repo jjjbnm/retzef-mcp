@@ -22,7 +22,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
     const redisUrl = process.env.SERVER_KV_REST_API_URL;
     const redisToken = process.env.SERVER_KV_REST_API_TOKEN;
     if (!redisUrl || !redisToken) throw new Error('live_screen_unavailable');
-    const response = await fetch(redisUrl.replace(/\\/$/, ''), {
+    const response = await fetch(redisUrl.replace(/\/$/, ''), {
       method: 'POST',
       headers: { Authorization: `Bearer ${redisToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(['GET', 'retzef:live:latest'])
