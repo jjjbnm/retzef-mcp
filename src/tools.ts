@@ -18,6 +18,22 @@ function requireUser(ctx: ToolContext, requestedSite: SiteId): UserClaims {
 }
 
 export function registerTools(server: McpServer, ctx: ToolContext): void {
+  server.registerTool('get_live_screen', { description: 'Return the latest consent-based OBS screen snapshot shared by the paired Retzef Live bridge. This is view-only and does not control the computer.', inputSchema: {} }, async () => {
+    const redisUrl = process.env.SERVER_KV_REST_API_URL;
+    const redisToken = process.env.SERVER_KV_REST_API_TOKEN;
+    if (!redisUrl || !redisToken) throw new Error('live_screen_unavailable');
+    const response = await fetch(redisUrl.replace(/\\/$/, ''), {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${redisToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(['GET', 'retzef:live:latest'])
+    });
+    if (!response.ok) throw new Error('live_screen_unavailable');
+    const payload = await response.json() as { result?: string | null };
+    if (!payload.result) throw new Error('live_screen_unavailable');
+    const snapshot = JSON.parse(payload.result) as { image: string; capturedAt: string };
+    if (!snapshot.image || !snapshot.capturedAt || Date.now() - Date.parse(snapshot.capturedAt) > 20_000) throw new Error('live_screen_unavailable');
+    return { content: [{ type: 'image' as const, data: snapshot.image, mimeType: 'image/jpeg' as const }, { type: 'text' as const, text: `Latest shared screen snapshot captured at ${snapshot.capturedAt}. View-only; no desktop controls are available.` }] };
+  });
   server.registerTool('get_site_info', { description: 'Get public static information about an allowlisted Retzef site.', inputSchema: { site } }, async ({ site }) => result({ site, ...staticSite(site) }));
   server.registerTool('get_updates', { description: 'Read public announcements or updates from one allowlisted Retzef site.', inputSchema: { site, board: z.enum(['announcements', 'updates']), limit: z.number().int().min(1).max(MAX_LIMIT).default(20) } }, async ({ site, board, limit }) => {
     const data = await siteJson<{ board: string; items: unknown[] }>(site, `/api/boards?board=${board}`);
