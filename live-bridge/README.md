@@ -1,54 +1,44 @@
 # Retzef Live Bridge
 
-A small, local-only bridge between OBS Studio and Retzef Live AI.
+A local, view-only bridge between OBS Studio and the Retzef MCP server.
 
-## Current milestone
+## What it does
 
-- Runs on the user's computer and binds only to `127.0.0.1`.
-- Connects to OBS WebSocket v5 (default `ws://127.0.0.1:4455`).
-- Exposes `GET /health` and an authenticated `GET /snapshot`.
-- Does not provide remote desktop control, keyboard/mouse input, or public hosting.
-- Does not save screenshots to disk.
+- Connects to OBS WebSocket v5 on the user's computer.
+- Captures a JPEG from the selected OBS source every 3 seconds.
+- Sends snapshots over HTTPS to the authenticated `/api/live` endpoint.
+- Stores only the latest snapshot in Upstash Redis with a 20-second expiry.
+- Exposes a read-only MCP tool named `get_live_screen`.
+- Does not provide remote desktop control, keyboard/mouse input, or arbitrary OBS commands.
 
-## Requirements
+## Required Vercel environment variables
 
-- Node.js 22 or newer (uses the built-in WebSocket client).
-- OBS Studio with WebSocket Server enabled.
-- Keep OBS WebSocket authentication enabled.
+The Vercel project must have these variables configured:
 
-## Run on Windows PowerShell
+- `SERVER_KV_REST_API_URL` — Upstash REST URL.
+- `SERVER_KV_REST_API_TOKEN` — Upstash write-capable REST token (keep secret).
+- `RETZEF_LIVE_INGEST_TOKEN` — a new, randomly generated secret used only to authorize the PC bridge.
 
-From the repository root:
+Do not use the read-only Redis token for writes. Never commit or share any secret values.
+
+## Run on Windows
+
+Set the OBS password, OBS source name, and the same ingest token that was configured in Vercel in the current PowerShell window:
 
 ```powershell
 $env:OBS_WEBSOCKET_URL = "ws://127.0.0.1:4455"
 $env:OBS_WEBSOCKET_PASSWORD = "YOUR_LOCAL_OBS_PASSWORD"
-$env:OBS_SOURCE_NAME = "Display Capture"
-node live-bridge/server.mjs
+$env:OBS_SOURCE_NAME = "chatgpt"
+$env:RETZEF_LIVE_INGEST_TOKEN = "YOUR_PRIVATE_INGEST_TOKEN"
+powershell -ExecutionPolicy Bypass -File "$HOME\Downloads\server.ps1"
 ```
 
-The bridge prints a one-time local access token. Treat it like a password. Do not paste it into public chats or commit it to Git.
+The script shares a snapshot every 3 seconds while it is running. Close it with Ctrl+C to stop sharing. The Redis key expires automatically after 20 seconds without a new snapshot.
 
-Check health:
+## Privacy and safety
 
-```powershell
-Invoke-RestMethod http://127.0.0.1:8787/health
-```
-
-Capture a snapshot (replace the token locally; do not share it):
-
-```powershell
-$headers = @{ Authorization = "Bearer YOUR_PRINTED_LOCAL_TOKEN" }
-$result = Invoke-RestMethod http://127.0.0.1:8787/snapshot -Headers $headers
-$result.capturedAt
-```
-
-The `imageData` field is a data URL containing the JPEG. The next milestone is a private phone chat UI and a secure, consent-based image relay. A single snapshot endpoint is not continuous live video.
-
-## Safety and privacy
-
-- The service listens on loopback only; do not change the host to `0.0.0.0`.
-- Never disable OBS authentication.
-- Keep the terminal open only while sharing is intended; close it to stop the bridge.
-- Screenshots are returned in memory and are not written to disk.
-- The bridge does not accept arbitrary OBS commands or control the desktop.
+- OBS WebSocket stays on `127.0.0.1`; never expose port 4455 to the internet.
+- Keep OBS authentication enabled.
+- The bridge sends screen images only; it cannot control the PC.
+- The relay keeps only the newest JPEG and expires it after 20 seconds.
+- Start the bridge only when you intentionally want the screen shared.
