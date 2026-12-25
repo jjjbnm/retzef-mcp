@@ -58,4 +58,4 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
   server.registerTool('check_retzef_apps', { description: 'List only apps actually found in the site Apps section.', inputSchema: { site } }, async ({ site }) => result({ site, apps: staticSite(site).apps }));
 }
 
-export const TOOL_NAMES = ['get_site_info','get_updates','search_site','get_user_info','get_price_info','get_retzef_days','check_user_status','check_word_day','check_user_inbox','check_user_coins','check_buying_options','check_tabs','check_retzef_apps'] as const;
+export const TOOL_NAMES = ['get_live_screen','get_site_info','get_updates','search_site','get_user_info','get_price_info','get_retzef_days','check_user_status','check_word_day','check_user_inbox','check_user_coins','check_buying_options','check_tabs','check_retzef_apps'] as const;
