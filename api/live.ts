@@ -48,7 +48,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const image = await readImage(req);
     if (image.length < 4 || image[0] !== 0xff || image[1] !== 0xd8) throw new Error('invalid_image');
     const value = JSON.stringify({ image: image.toString('base64'), capturedAt: new Date().toISOString() });
-    const redisResponse = await fetch(redisUrl.replace(/\\/$/, ''), {
+    const redisResponse = await fetch(redisUrl.replace(/\/$/, ''), {
       method: 'POST',
       headers: { Authorization: `Bearer ${redisToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(['SET', 'retzef:live:latest', value, 'EX', TTL_SECONDS])
